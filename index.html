@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostOp Pain | Clinical Decision Support</title>
+<style>
+:root{--ink:#17212b;--muted:#5d6b78;--line:#dce3e8;--bg:#f4f7f9;--card:#fff;--blue:#175c85;--bluebg:#eaf4fa;--green:#176b48;--greenbg:#eaf6ef;--amber:#8a5a00;--amberbg:#fff5df;--red:#a32626;--redbg:#fff0ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#123b56;color:#fff;padding:20px max(18px,calc((100% - 1180px)/2));}
+header h1{font-size:25px;margin:0 0 3px}header p{margin:0;color:#d9e8f1;font-size:13px}
+.wrap{max-width:1180px;margin:20px auto;padding:0 16px 40px}.banner{padding:12px 15px;border:1px solid #e6c36e;background:#fff7df;border-radius:10px;margin-bottom:16px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:16px;align-items:start}
+.panel,.result{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 2px 8px #152b3b0a}
+h2{font-size:17px;margin:0 0 13px}h3{font-size:15px;margin:15px 0 8px}.section{padding:0 0 15px;margin-bottom:15px;border-bottom:1px solid var(--line)}.section:last-child{border:0;margin:0;padding:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:flex;flex-direction:column;gap:4px}.field.full{grid-column:1/-1}
+label{font-size:12px;font-weight:650;color:#344553}input,select,textarea{width:100%;border:1px solid #cbd5dc;border-radius:8px;padding:9px 10px;background:#fff;color:var(--ink);font:inherit;font-size:14px}
+input:focus,select:focus,textarea:focus{outline:2px solid #9bcce5;border-color:var(--blue)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.check{display:flex;align-items:flex-start;gap:8px;font-size:13px;background:#f7f9fa;padding:8px;border-radius:8px}.check input{width:auto;margin-top:3px}
+button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--blue);color:#fff;font-size:14px}button.secondary{background:#eaf0f4;color:#234052}button:focus{outline:3px solid #9bcce5}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.result{position:sticky;top:12px}.status{border-radius:9px;padding:11px 12px;margin-bottom:12px;font-weight:700;font-size:14px}.status.red{background:var(--redbg);color:var(--red)}.status.amber{background:var(--amberbg);color:var(--amber)}.status.green{background:var(--greenbg);color:var(--green)}.status.blue{background:var(--bluebg);color:var(--blue)}
+.rec{border:1px solid var(--line);border-radius:9px;padding:11px 12px;margin:9px 0}.rec h3{margin:0 0 5px;font-size:14px}.rec p{margin:4px 0;font-size:13px}.tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;padding:3px 6px;border-radius:5px;background:#eef2f5;color:#405463;margin-bottom:5px}.tag.do{background:var(--greenbg);color:var(--green)}.tag.consider{background:var(--bluebg);color:var(--blue)}.tag.stop{background:var(--redbg);color:var(--red)}.tag.review{background:var(--amberbg);color:var(--amber)}
+.small{font-size:11px;color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:15px;background:#f7f9fa;border-radius:8px}.foot{font-size:11px;color:var(--muted);margin-top:12px}.hidden{display:none}.pill{display:inline-block;border-radius:20px;padding:3px 8px;background:#eaf0f4;font-size:11px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.result{position:static}.fields{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.fields,.checks{grid-template-columns:1fr}.wrap{padding:0 10px 30px}.panel,.result{padding:13px}}
+@media print{body{background:#fff}.grid{display:block}.panel{display:none}.result{position:static;box-shadow:none;border:0}.banner{display:none}header{background:#fff;color:#000;padding:10px 0}header p{color:#333}.wrap{margin:0;padding:0}}
+
+.field .completion-missing{background:#fff0ef;border:1.5px solid #c94b4b}.field .completion-filled{background:#eaf6ef;border:1.5px solid #32835d}.field .completion-invalid{background:#fff0ef;border:1.5px solid #c94b4b}.field .completion-status{font-size:11px;font-weight:600;color:#a32626}.field .completion-status.filled{color:#176b48}
+</style>
+</head>
+<body>
+<header><h1>PostOp Pain</h1><p>Adult postoperative ward analgesia · Structured clinical decision support · Prototype v0.7</p></header>
+<main class="wrap">
+<div class="banner"><strong>Clinical safety notice:</strong> This is an unvalidated prototype for supervised assessment / shadow-mode testing only. It is not approved for patient-care decisions or prescribing. No NUH/NUHS formulary or dose schedule is encoded. Use local protocols and clinician judgement; urgent clinical assessment must never be delayed by completing this form.</div>
+<div class="grid">
+<section class="panel">
+<h2>Patient and clinical assessment</h2><p class="small">Field colours indicate completion only, not clinical safety. Red = missing, unknown or invalid; green = entered. Optional notes and red-flag checkboxes are not colour coded.</p>
+<div class="section">
+<h3>1. Context</h3>
+<div class="fields">
+<div class="field"><label for="specialty">Specialty</label><select id="specialty"><option value="" selected disabled>Select an option</option><option>General Surgery</option><option>Orthopaedics</option><option>Other</option></select></div>
+<div class="field"><label for="procedure">Procedure</label><input id="procedure" type="text" placeholder="e.g. laparoscopic appendicectomy" maxlength="120"></div>
+<div class="field"><label for="pod">Postoperative day</label><input id="pod" type="number" min="0" placeholder="e.g. 1"></div>
+<div class="field"><label for="age">Age (years)</label><input id="age" type="number" min="18" placeholder="Adult patient"></div>
+</div></div>
+<div class="section">
+<h3>Baseline anthropometry</h3><div class="fields"><div class="field"><label>Height (cm)</label><input id="height" type="number" min="100" max="250" oninput="anthro()"></div><div class="field"><label>Measured weight (kg)</label><input id="weight" type="number" min="20" max="350" oninput="anthro()"></div><div class="field"><label>Sex parameter for equations</label><select id="sex" onchange="anthro()"><option value="">Unknown</option><option value="m">Male</option><option value="f">Female</option></select></div></div><p id="anthro" class="small">Enter baseline measurements.</p></div><div class="section"><h3>2. Pain assessment</h3>
+<div class="fields">
+<div class="field"><label for="rest">Pain at rest (0–10)</label><input id="rest" type="number" min="0" max="10" placeholder="Not assessed"></div>
+<div class="field"><label for="movement">Pain on movement (0–10)</label><input id="movement" type="number" min="0" max="10" placeholder="Not assessed"></div>
+<div class="field"><label for="trajectory">Trajectory</label><select id="trajectory"><option value="improving">Improving</option><option value="persistent">Persistent</option><option value="worsening">Worsening</option><option value="new">New onset</option><option value="unknown" selected>Unknown / not assessed</option></select></div>
+<div class="field"><label for="phenotype">Pain character</label><select id="phenotype"><option value="" selected disabled>Select an option</option><option>Incisional / somatic</option><option>Visceral</option><option>Neuropathic features</option><option>Mixed</option><option>Unclear</option></select></div>
+<div class="field full"><label for="function">Functional impact</label><select id="function"><option value="none">No meaningful limitation</option><option value="mild">Mild limitation</option><option value="moderate">Unable / struggling with target function (e.g. cough, mobilisation)</option><option value="severe">Severe functional impairment</option><option value="unknown" selected>Not assessed</option></select></div>
+</div></div>
+<div class="section">
+<h3>3. Red flags and immediate safety</h3>
+<div class="checks">
+<label class="check"><input type="checkbox" id="surgRed">New / worsening / disproportionate pain or suspected surgical complication</label>
+<label class="check"><input type="checkbox" id="compartment">Tense swelling, pain on passive stretch or neurovascular concern</label>
+<label class="check"><input type="checkbox" id="neuro">New neurological deficit / neuraxial concern</label>
+<label class="check"><input type="checkbox" id="respRed">Respiratory depression, difficult to rouse or severe sedation</label>
+<label class="check"><input type="checkbox" id="last">Suspected local anaesthetic systemic toxicity (LAST)</label>
+<label class="check"><input type="checkbox" id="unstable">Haemodynamic instability / acute deterioration</label>
+</div>
+<div class="field" style="margin-top:9px"><label for="redAssessment">Red-flag assessment status</label><select id="redAssessment"><option value="assessed">Assessed – none identified</option><option value="notassessed" selected>Not assessed / incomplete</option><option value="uncertain">Potential concern / uncertain</option></select></div>
+</div>
+<div class="section">
+<h3>4. Quick analgesia review</h3><p class="small">Review the EMR and select the medication-class status. No drug name, dose or frequency transcription is required.</p><div class="fields">
+<div class="field"><label for="para">Paracetamol status</label><select id="para"><option value="given">Prescribed and administered as intended</option><option value="missed">Prescribed but one or more doses missed</option><option value="none">Not prescribed</option><option value="contra">Contraindicated / withheld</option><option value="unknown" selected>Unknown</option></select></div>
+<div class="field"><label for="nsaid">NSAID / COX-2 status</label><select id="nsaid"><option value="none">Not prescribed</option><option value="given">Prescribed and administered</option><option value="missed">Prescribed but doses missed</option><option value="contra">Contraindicated / withheld</option><option value="unknown" selected>Unknown</option></select></div>
+<div class="field"><label for="opioid">Immediate-release opioid rescue</label><select id="opioid"><option value="none">Not prescribed</option><option value="notgiven">Prescribed but not administered</option><option value="given">Administered with good response</option><option value="partial">Administered with partial / minimal response</option><option value="adverse">Adverse effect / poor tolerability</option><option value="unknown" selected>Unknown</option></select></div>
+<div class="field"><label for="opioidHistory">Pre-existing opioid exposure</label><select id="opioidHistory"><option value="naive">Opioid-naive</option><option value="exposed">Intermittent / recent exposure</option><option value="regular">Regular / chronic opioid use or potential tolerance</option><option value="complex">Complex / opioid substitution therapy</option><option value="unknown" selected>Unknown</option></select></div>
+<div class="field"><label for="regional">Regional / neuraxial technique</label><select id="regional"><option value="none">None</option><option value="working">Present – apparently working</option><option value="failure">Present – suspected failure / inadequate effect</option><option value="complication">Possible complication</option><option value="unknown" selected>Unknown</option></select></div>
+</div>
+<div class="section">
+<h3>5. Medication safety context</h3>
+<div class="fields">
+<div class="field"><label for="renal">Renal function</label><select id="renal"><option value="normal">No known impairment / recent results reviewed</option><option value="impaired">Impaired / deteriorating</option><option value="unknown" selected>Unknown / not reviewed</option></select></div>
+<div class="field"><label for="hepatic">Hepatic function</label><select id="hepatic"><option value="normal">No known impairment / reviewed</option><option value="impaired">Impaired / significant concern</option><option value="unknown" selected>Unknown / not reviewed</option></select></div>
+<div class="field"><label for="bleeding">Bleeding / GI / surgical NSAID risk</label><select id="bleeding"><option value="none">No identified concern after review</option><option value="risk">Risk factor / surgeon restriction</option><option value="unknown" selected>Unknown / not reviewed</option></select></div>
+<div class="field"><label for="allergy">Relevant medication allergy</label><select id="allergy"><option value="none">None known after review</option><option value="nsaid">NSAID / COX-2 allergy</option><option value="para">Paracetamol allergy</option><option value="opioid">Opioid allergy / serious intolerance</option><option value="other" selected>Other / unclear</option></select></div>
+<div class="field"><label for="sedation">Sedation</label><select id="sedation"><option value="normal">Alert / baseline</option><option value="increased">Increased sedation</option><option value="unknown" selected>Not assessed</option></select></div>
+<div class="field"><label for="respRisk">Respiratory risk</label><select id="respRisk"><option value="low">No known major risk</option><option value="risk">OSA / respiratory disease / concurrent sedatives</option><option value="unknown" selected>Unknown</option></select></div>
+</div>
+<div class="field" style="margin-top:9px"><label for="notes">Additional clinical notes (optional)</label><textarea id="notes" rows="2" placeholder="Relevant context, investigations, medication details..."></textarea></div>
+</div>
+<div class="actions"><button onclick="generate()">Generate management recommendations</button><button class="secondary" onclick="resetForm()">Reset</button></div>
+<p class="foot">Do not enter patient identifiers. This prototype does not save or transmit assessment data.</p>
+</section>
+<section class="result" aria-live="polite">
+<h2>Clinical management recommendation</h2>
+<div id="output"><div class="empty">Complete the assessment and select “Generate management recommendations”. Recommendations will be generated from the structured inputs.</div></div>
+<div class="actions"><button class="secondary" onclick="window.print()">Print assessment</button><button class="secondary" onclick="downloadJSON()">Export JSON</button></div>
+<p class="foot">Rule-based prototype. Medication references are draft international examples, not local prescribing guidance. Confirm all treatment against current local protocols, patient-specific assessment and senior clinical judgement.</p>
+</section>
+</div>
+</main>
+<script>
+let lastResult=null;
+const $=id=>document.getElementById(id);
+const val=id=>$(id).value;
+const checked=id=>$(id).checked;
+function add(list,level,title,body,why=''){list.push({level,title,body,why})}
+function card(r){const tag=r.level==='do'?'do':r.level==='consider'?'consider':r.level==='stop'?'stop':'review';return `<div class="rec"><span class="tag ${tag}">${r.level==='do'?'ACTION':r.level==='consider'?'CONSIDER':r.level==='stop'?'SAFETY':'REVIEW'}</span><h3>${escapeHTML(r.title)}</h3><p>${escapeHTML(r.body)}</p>${r.why?`<p class="small">${escapeHTML(r.why)}</p>`:''}</div>`}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function resetForm(){location.reload();return;document.querySelectorAll('input').forEach(x=>{if(x.type==='checkbox')x.checked=false;else x.value=''});document.querySelectorAll('select').forEach(x=>x.selectedIndex=0);$('rest').value=4;$('movement').value=7;$('trajectory').value='persistent';$('function').value='moderate';$('opioid').value='partial';$('output').innerHTML='<div class="empty">Complete the assessment and select “Generate management recommendations”.</div>';lastResult=null}
+function downloadJSON(){if(!lastResult){alert('Generate recommendations first.');return}const blob=new Blob([JSON.stringify(lastResult,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='postop-pain-assessment.json';a.click();URL.revokeObjectURL(a.href)}
+
+function metrics(){let h=+val('height'),w=+val('weight'),sex=val('sex');if(h<100||h>250||w<20||w>350)return null;let bmi=w/(h/100)**2;let ibw=sex&&h>=152.4?(sex==='m'?50:45.5)+2.3*(h/2.54-60):null;let lbw=sex?9270*w/((sex==='m'?6680:8780)+(sex==='m'?216:244)*bmi):null;return {TBW:w,BMI:bmi,IBW:ibw,LBW:lbw,BSA:Math.sqrt(h*w/3600)};}
+function anthro(){let m=metrics();$('anthro').textContent=m?Object.entries(m).map(([k,v])=>k+': '+(v===null?'unavailable':v.toFixed(2))).join(' | ')+' — candidate equations; not approved dosing weights.':'Height/weight missing or outside prototype range; verify.';}
+const refs=[
+['Paracetamol (oral/IV)','4,000 mg','Typical adult ceiling for ≥50 kg without additional risk factors; lower limits may apply. Count all routes and combination products.','acetaminophen'],
+['Ibuprofen (oral, prescription)','3,200 mg','US prescription label ceiling, not a routine postoperative target; local limits may be lower.','ibuprofen'],
+['Diclofenac (oral)','150 mg','Formulation and indication dependent; avoid duplicate NSAIDs.','diclofenac sodium'],
+['Celecoxib (oral)','400 mg after day 1','US acute pain label allows up to 600 mg on day 1; not a routine ward target.','celecoxib'],
+['Etoricoxib (oral)','90 mg for dental postoperative pain','UK label: dental surgery only, up to 3 days; not a general postoperative ceiling. Check local indication.',''],
+['Naproxen (oral, base)','1,250 mg','US acute pain label for immediate-release naproxen base; sodium formulation differs.','naproxen'],
+['Tramadol (oral IR)','400 mg','Lower limits in older adults and renal/hepatic impairment; formulation dependent.','tramadol hydrochloride'],
+['Codeine (oral)','360 mg','US single-ingredient label; combination products may impose lower limits.','codeine sulfate'],
+['Morphine / oxycodone / fentanyl / hydromorphone','Individualised','No universal safe daily ceiling; route, tolerance, organ function and monitoring matter.',''],
+['Gabapentin / pregabalin','Indication and renal function dependent','No general postoperative maximum; not routine rescue analgesics.',''],
+['Ketamine / IV lidocaine / local anaesthetics','Specialist protocol','Route, weight scalar, cumulative exposure and monitoring determine limits.','']];
+function patientRefs(m,age,renal,hepatic){
+ const normal=renal==='normal'&&hepatic==='normal';
+ return refs.map(([d,l,c,src],i)=>{
+ let limit='Not calculated — verify local protocol'; let basis='Height and weight alone do not establish a safe ceiling.';
+ if(i===0){
+ if(normal&&m&&age>=18){const n=Math.min(4000,75*m.TBW);limit=(m.TBW<50?Math.floor(n):4000).toLocaleString('en-US')+' mg / 24 h';basis=m.TBW<50?'IV acetaminophen US label example: 75 mg/kg actual weight per 24 h, all routes combined; oral product limits may differ.':'IV acetaminophen US label example: 4,000 mg / 24 h for weight ≥50 kg, all routes combined.';}
+ else basis='Renal or hepatic status impaired/unknown: no calculated ceiling.';
+ basis+=' Lower limits may apply with frailty, malnutrition, alcohol use or other risk factors; these are not fully assessed.';
+ }else if(i===6&&normal&&age>=18){limit=age>75?'300 mg / 24 h':'400 mg / 24 h';basis='US oral immediate-release tramadol label age-based example; not weight-based. Other contraindications and interactions not excluded.';}
+ else if([1,2,3,4,5,7].includes(i)){basis='Fixed or indication-specific label reference only; no validated patient-specific weight adjustment. '+(!normal?'Organ function impaired or unknown; numeric patient ceiling withheld.':'Other contraindications and local restrictions must be reviewed.');}
+ else {basis='No universal patient-specific maximum from height and weight; specialist or indication-specific protocol required.';}
+ return {drug:d,limit,basis,label:l,caution:c,source:src};});
+}
+function reference(m){const rows=patientRefs(m,+val('age'),val('renal'),val('hepatic'));return '<details open class="rec"><summary><strong>Patient-specific dose-limit reference — unvalidated draft</strong></summary><p class="small">'+escapeHTML('TBW '+m.TBW.toFixed(1)+' kg | BMI '+m.BMI.toFixed(1)+' | IBW '+(m.IBW===null?'unavailable':m.IBW.toFixed(1))+' kg | LBW '+(m.LBW===null?'unavailable':m.LBW.toFixed(1))+' kg')+'</p><p>Calculated label examples are not safe-dose determinations or prescribing advice. Actual exposure is not checked. Local pharmacy approval required.</p>'+rows.map(r=>'<div class="rec"><strong>'+escapeHTML(r.drug)+'</strong><p><strong>'+escapeHTML(r.limit)+'</strong></p><p>'+escapeHTML(r.basis)+'</p><p class="small">General label reference: '+escapeHTML(r.label)+' — '+escapeHTML(r.caution)+'</p>'+(r.source?'<a target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/search.cfm?query='+encodeURIComponent(r.source)+'">US label lookup (verify)</a>':'')+'</div>').join('')+'</details>';}
+function legacyReference(){return '<details open class="rec"><summary><strong>Analgesic maximum daily dose reference — draft</strong></summary><p class="small">Illustrative international label values for adults, NOT NUH-approved limits, patient-specific recommendations or verified current local references. Maximum does not mean safe or indicated. Confirm current local formulary, route, formulation, organ function, age, weight and total exposure. No dose checking is performed.</p>'+refs.map(([d,l,c,s])=>'<div class="rec"><strong>'+escapeHTML(d)+'</strong><p><strong>'+escapeHTML(l)+'</strong></p><p>'+escapeHTML(c)+'</p>'+(s?'<a target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/search.cfm?query='+encodeURIComponent(s)+'">US label lookup (verify)</a>':'')+'</div>').join('')+'<p><a href="https://www.medicines.org.uk/emc/" target="_blank" rel="noopener">UK product information lookup</a></p></details>'}
+function generate(){const rec=[], flags=['surgRed','compartment','neuro','respRed','last','unstable'].filter(checked),m=metrics();let status='amber';let headline='Review analgesic gaps';const stop=flags.length||val('regional')==='complication'||val('sedation')==='increased';const incomplete=!val('specialty')||!val('phenotype')||val('redAssessment')!=='assessed'||['new','worsening','unknown'].includes(val('trajectory'))||val('function')==='unknown'||!val('rest')||!val('movement')||!val('age')||+val('age')<18||!m||!val('sex')||!val('procedure').trim()||val('specialty')==='Other'||!val('pod')||+val('pod')<0||['rest','movement'].some(k=>+val(k)<0||+val(k)>10);
+if(stop){status='red';headline='STOP — urgent bedside assessment';add(rec,'stop','Escalate immediately','Assess and escalate under the relevant emergency, surgical or anaesthetic protocol. Do not delay for this tool.');}else if(incomplete){headline='Complete assessment first';add(rec,'review','Missing data or unexpected pain','Clarify missing assessments, procedure details and pain trajectory; investigate new or worsening pain before routine optimisation.');}else{
+add(rec,'review','Procedure-specific review','Free-text procedure is context only; no procedure-specific rules are applied. Verify surgical restrictions and applicability of local guidance.');
+if(val('para')==='missed')add(rec,'review','Missed regular analgesia','Review reason for omission and existing order; do not duplicate doses.');if(val('para')==='none')add(rec,'review','Review paracetamol suitability','Check local guidance, weight, hepatic risk, allergy and all sources before considering treatment.');if(val('nsaid')==='none'||val('nsaid')==='missed')add(rec,'review','Review NSAID / COX-2 suitability','Check renal, cardiovascular, GI, bleeding, allergy and procedure-specific restrictions; do not automatically start or restart.');if(val('opioid')==='notgiven')add(rec,'review','Unused PRN rescue','Review why not administered. Verify actual prescription, last dose, cumulative exposure, sedation, respiratory status and monitoring before considering existing order.');if(val('opioid')==='none')add(rec,'review','Review rescue analgesia plan','Assess need for rescue treatment under local protocol; no drug or dose is selected.');if(val('opioid')==='adverse')add(rec,'stop','Opioid adverse effects','Review before further opioid; urgently escalate respiratory depression or difficult arousal.');if(['para','nsaid','opioid','opioidHistory','regional','renal','hepatic','bleeding','sedation','respRisk'].some(k=>val(k)==='unknown')||val('allergy')==='other')add(rec,'review','Incomplete medication safety information','Clarify unknown findings in the EMR and at bedside. Safety cannot be established.');if(val('opioid')==='partial'||['regular','complex'].includes(val('opioidHistory'))||val('regional')==='failure'||['Neuropathic features','Mixed'].includes(val('phenotype')))add(rec,'review','Consider early APS review','Persistent pain despite treatment, complex opioid history or regional technique concerns warrant individualised review. Do not delay necessary referral.');add(rec,'review','Reassess and determine disposition','Review pain, function, response, sedation and respiratory status after intervention at the locally appropriate interval. Seek APS or surgical review whenever clinically indicated; this tool cannot clear a referral.');}
+$('output').innerHTML='<div class="status '+status+'">'+headline+'</div>'+rec.map(card).join('')+(stop||incomplete?'<p class="small">Routine dose reference suppressed until assessment is complete.</p>':reference(m));lastResult={appVersion:'0.7',metrics:m,flags,recommendations:rec,doseReferences:stop||incomplete?[]:patientRefs(m,+val('age'),val('renal'),val('hepatic')),referenceVersion:'draft international label examples v0.7',disclaimer:'Unvalidated prototype; not for clinical use'};}
+
+function updateCompletion(){
+ document.querySelectorAll('.field input:not([type=checkbox]), .field select, .field textarea').forEach(el=>{
+ if(el.id==='notes')return;
+ const v=el.value.trim(); const missing=!v||['unknown','notassessed','uncertain'].includes(v)||(el.id==='allergy'&&v==='other')||(el.id==='phenotype'&&v==='Unclear');
+ const invalid=!missing&&!el.checkValidity(); const filled=!missing&&!invalid;
+ el.classList.toggle('completion-filled',filled);el.classList.toggle('completion-missing',missing);el.classList.toggle('completion-invalid',invalid);
+ let status=el.parentElement.querySelector('.completion-status');if(!status){status=document.createElement('span');status.className='completion-status';status.id=el.id+'-completion';el.insertAdjacentElement('afterend',status);el.setAttribute('aria-describedby',status.id);}
+ status.classList.toggle('filled',filled);status.textContent=filled?'Entered':invalid?'Check value':'Incomplete / unknown';
+ });
+}
+document.addEventListener('input',updateCompletion);document.addEventListener('change',updateCompletion);updateCompletion();
+</script></body></html>
